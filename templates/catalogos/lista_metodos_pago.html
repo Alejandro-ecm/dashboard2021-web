@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Métodos de pago</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 24px; }
+        .card { background: white; border-radius: 12px; padding: 28px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); max-width: 640px; }
+        h1 { margin: 0 0 6px; font-size: 20px; color: #111827; }
+        .back { font-size: 13px; color: #6b7280; text-decoration: none; margin-bottom: 20px; display: inline-block; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #e5e7eb; padding: 12px 16px; font-size: 14px; }
+        th { background: #f3f4f6; font-weight: 600; }
+        tr:hover td { background: #f9fafb; }
+        .icon { font-size: 20px; margin-right: 8px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <a class="back" href="{% url 'inicio' %}">← Volver</a>
+    <h1>Métodos de pago</h1>
+    <table>
+        <thead>
+            <tr><th>ID</th><th>Nombre</th></tr>
+        </thead>
+        <tbody>
+        {% for metodo in metodos %}
+        <tr>
+            <td>{{ metodo.id }}</td>
+            <td>
+                {% if "efectivo" in metodo.nombre|lower %}<span class="icon">💵</span>
+                {% elif "tarjeta" in metodo.nombre|lower or "credito" in metodo.nombre|lower or "debito" in metodo.nombre|lower %}<span class="icon">💳</span>
+                {% elif "transferencia" in metodo.nombre|lower or "banco" in metodo.nombre|lower %}<span class="icon">🏦</span>
+                {% elif "cheque" in metodo.nombre|lower %}<span class="icon">📝</span>
+                {% else %}<span class="icon">💰</span>{% endif %}
+                {{ metodo.nombre }}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="2" style="text-align:center;color:#9ca3af;">Sin métodos registrados</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

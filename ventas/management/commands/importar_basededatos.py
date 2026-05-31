@@ -16,8 +16,13 @@ class Command(BaseCommand):
         wb = load_workbook(archivo, data_only=True)
         ws = wb['BaseDeDatos']
         filas = list(ws.iter_rows(values_only=True))
-        encabezados = filas[1]
-        datos = filas[2:]
+        # Detectar si los encabezados están en la fila 0 o en la fila 1
+        if isinstance(filas[0][0], str):
+            encabezados = filas[0]
+            datos = filas[1:]
+        else:
+            encabezados = filas[1]
+            datos = filas[2:]
         ventas_temporales = {}
         for fila in datos:
             registro = dict(zip(encabezados, fila))

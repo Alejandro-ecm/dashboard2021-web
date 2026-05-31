@@ -1,0 +1,39 @@
+# Base de datos SQLite (sección 11.4 práctica auditoría)
+db.sqlite3
+*.sqlite3
+*.sqlite3.bak
+*.db
+*.db.bak
+db_auditoria.sqlite3
+backups_sqlite/
+
+# Entorno virtual
+venv/
+env/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+*.pyd
+*.egg-info/
+dist/
+build/
+
+# Django
+staticfiles/
+media/db.sqlite3
+static/db.sqlite3
+
+# Editores / SO
+.DS_Store
+Thumbs.db
+*.swp
+*.idea/
+.vscode/
+
+# Secrets
+.env
+*.env.local

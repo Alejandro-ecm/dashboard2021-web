@@ -1,0 +1,135 @@
+{% load formato %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Análisis ANOVA</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 24px; }
+        .header { background: linear-gradient(135deg, #111827, #1f2937); color: white; padding: 20px 28px; border-radius: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; font-size: 20px; }
+        .header a { color: #d1d5db; font-size: 13px; text-decoration: none; padding: 6px 12px; border: 1px solid #4b5563; border-radius: 6px; }
+        .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); margin-bottom: 24px; }
+        .card h2 { margin: 0 0 16px; font-size: 16px; color: #111827; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; }
+        .filtros { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+        .filtros label { font-size: 12px; font-weight: 600; color: #6b7280; display: block; margin-bottom: 4px; text-transform: uppercase; }
+        .filtros select { padding: 9px 12px; border: 1.5px solid #d1d5db; border-radius: 7px; font-size: 14px; }
+        .btn-primary { background: #1f2937; color: white; border: none; padding: 9px 16px; border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer; }
+        .resultado { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px; padding: 16px 20px; margin-bottom: 0; }
+        .resultado.rojo { background: #fef2f2; border-color: #fca5a5; }
+        .resultado h3 { margin: 0 0 8px; font-size: 14px; }
+        .resultado p { margin: 0; font-size: 14px; color: #374151; }
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 0; }
+        .stat { background: #f9fafb; border-radius: 8px; padding: 12px 16px; text-align: center; }
+        .stat h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; color: #6b7280; }
+        .stat p { margin: 0; font-size: 18px; font-weight: 700; color: #111827; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #e5e7eb; padding: 9px 12px; font-size: 13px; text-align: left; }
+        th { background: #f3f4f6; font-weight: 600; }
+        td.num { text-align: right; font-family: monospace; }
+        tr:hover td { background: #f9fafb; }
+        canvas { max-height: 260px; }
+        .explicacion { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 14px 18px; border-radius: 0 8px 8px 0; font-size: 13px; color: #78350f; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>Vista avanzada — Análisis ANOVA</h1>
+    <a href="{% url 'inicio' %}">← Volver al dashboard</a>
+</div>
+
+<div class="card">
+    <h2>Filtros de análisis</h2>
+    <form method="get" class="filtros">
+        <div>
+            <label>Factor de agrupación</label>
+            <select name="factor">
+                <option value="sucursal" {% if factor == "sucursal" %}selected{% endif %}>Sucursal</option>
+                <option value="vendedor" {% if factor == "vendedor" %}selected{% endif %}>Vendedor</option>
+                <option value="metodo" {% if factor == "metodo" %}selected{% endif %}>Método de pago</option>
+                <option value="categoria" {% if factor == "categoria" %}selected{% endif %}>Categoría de producto</option>
+            </select>
+        </div>
+        <div>
+            <label>&nbsp;</label>
+            <button type="submit" class="btn-primary">Calcular ANOVA</button>
+        </div>
+    </form>
+</div>
+
+{% if f_stat is not None %}
+<div class="card">
+    <h2>Resultado estadístico — ANOVA de un factor ({{ etiqueta_factor }})</h2>
+    <div class="stat-grid" style="margin-bottom:20px;">
+        <div class="stat">
+            <h4>F-Estadístico</h4>
+            <p>{{ f_stat }}</p>
+        </div>
+        <div class="stat">
+            <h4>p-valor</h4>
+            <p>{{ p_valor }}</p>
+        </div>
+        <div class="stat">
+            <h4>Grupos</h4>
+            <p>{{ grupos_data|length }}</p>
+        </div>
+    </div>
+    <div class="resultado {% if p_valor < 0.05 %}rojo{% endif %}">
+        <h3>{% if p_valor < 0.05 %}⚠ Diferencia significativa detectada{% else %}✓ Sin diferencia significativa{% endif %}</h3>
+        <p>{{ interpretacion }}</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Comparativa por {{ etiqueta_factor }}</h2>
+    <canvas id="grafANOVA" style="margin-bottom:24px;"></canvas>
+    <table>
+        <thead>
+            <tr><th>{{ etiqueta_factor }}</th><th>N</th><th>Media</th><th>Desv. Est.</th><th>Mínimo</th><th>Máximo</th></tr>
+        </thead>
+        <tbody>
+        {% for g in grupos_data %}
+        <tr>
+            <td>{{ g.nombre }}</td>
+            <td class="num">{{ g.n|fmt_qty }}</td>
+            <td class="num">${{ g.media|fmt_qty }}</td>
+            <td class="num">${{ g.desv|fmt_qty }}</td>
+            <td class="num">${{ g.min|fmt_qty }}</td>
+            <td class="num">${{ g.max|fmt_qty }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div class="explicacion">
+        <strong>¿Qué es ANOVA?</strong> El análisis de varianza (ANOVA) evalúa si las medias de dos o más grupos son estadísticamente distintas. Un p-valor menor a 0.05 indica que al menos un grupo difiere significativamente de los demás.
+    </div>
+</div>
+
+<script>
+    const grupos = JSON.parse('{{ grupos_json|escapejs }}');
+    const colores = ['#1f2937','#374151','#059669','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2','#be185d','#92400e'];
+
+    new Chart(document.getElementById('grafANOVA'), {
+        type: 'bar',
+        data: {
+            labels: grupos.map(g => g.nombre),
+            datasets: [
+                { label: 'Media', data: grupos.map(g => g.media), backgroundColor: colores },
+                { label: 'Desv. Est.', data: grupos.map(g => g.desv), type: 'line', borderColor: '#dc2626', backgroundColor: 'transparent', pointRadius: 5 }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'top' } },
+            scales: { y: { ticks: { callback: v => '$' + v.toLocaleString('es-MX') } } }
+        }
+    });
+</script>
+</body>
+</html>

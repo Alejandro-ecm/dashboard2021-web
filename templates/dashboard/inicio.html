@@ -1,3 +1,4 @@
+{% load formato %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -5,31 +6,88 @@
     <title>Dashboard Ejecutivo</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
-        header { background: #1f2937; color: white; padding: 20px; }
-        .contenedor { width: 95%; margin: 20px auto; }
-        .card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
-        .grid-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; }
-        .kpi { background: #ffffff; border-left: 6px solid #374151; border-radius: 10px; padding: 15px; }
-        .kpi h3 { margin: 0 0 10px 0; font-size: 16px; }
-        .kpi p { margin: 0; font-size: 24px; font-weight: bold; }
-        .grid-graficas { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
-        table { width: 100%; border-collapse: collapse; background: white; }
-        table th, table td { border: 1px solid #d1d5db; padding: 10px; text-align: left; }
-        table th { background: #e5e7eb; }
-        form .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; align-items: end; }
-        input, select, button, a.boton { padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; text-decoration: none; }
-        button, a.boton { background: #1f2937; color: white; cursor: pointer; display: inline-block; text-align: center; }
+        *, *::before, *::after { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background: #f4f6f9; color: #1f2937; }
+        header { background: linear-gradient(135deg, #111827, #1f2937); color: white; padding: 20px 30px; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 22px; }
+        header p { margin: 4px 0 0; font-size: 13px; opacity: 0.75; }
+        .header-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+        .header-right a { color: #d1d5db; text-decoration: none; padding: 6px 12px; border: 1px solid #4b5563; border-radius: 6px; }
+        .header-right a:hover { background: rgba(255,255,255,0.1); }
+        .contenedor { width: 95%; margin: 24px auto; }
+        .card { background: white; border-radius: 12px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .card h2 { margin: 0 0 18px; font-size: 17px; color: #111827; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; }
+        .grid-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+        .kpi { background: #f9fafb; border-left: 5px solid #374151; border-radius: 10px; padding: 16px 18px; }
+        .kpi h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+        .kpi p { margin: 0; font-size: 22px; font-weight: 700; color: #111827; }
+        .kpi.verde { border-left-color: #059669; }
+        .kpi.azul  { border-left-color: #2563eb; }
+        .kpi.naranja { border-left-color: #d97706; }
+        .grid-graficas { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 24px; }
+        table { width: 100%; border-collapse: collapse; }
+        table th, table td { border: 1px solid #e5e7eb; padding: 10px 12px; text-align: left; font-size: 14px; }
+        table th { background: #f3f4f6; font-weight: 600; }
+        table tr:hover td { background: #f9fafb; }
+        form .fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; align-items: end; }
+        label { display: block; font-size: 12px; font-weight: 600; color: #6b7280; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+        input[type="date"], select { width: 100%; padding: 9px 12px; border: 1.5px solid #d1d5db; border-radius: 7px; font-size: 14px; background: #f9fafb; }
+        input[type="date"]:focus, select:focus { border-color: #374151; outline: none; }
+        button, a.boton { padding: 10px 18px; border-radius: 7px; border: none; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-block; text-align: center; text-decoration: none; }
+        .btn-primary { background: #1f2937; color: white; }
+        .btn-primary:hover { background: #111827; }
+        .btn-secondary { background: #e5e7eb; color: #374151; }
+        .btn-secondary:hover { background: #d1d5db; }
         .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
-        canvas { background: white; padding: 10px; border-radius: 10px; }
+        canvas { max-height: 280px; }
+
+        /* Convertidor */
+        .converter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+        @media (max-width: 700px) { .converter-grid { grid-template-columns: 1fr; } }
+        .conv-block h3 { font-size: 14px; font-weight: 600; color: #374151; margin: 0 0 12px; }
+        .conv-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+        .conv-row input[type="number"] {
+            flex: 1; padding: 9px 12px; border: 1.5px solid #d1d5db; border-radius: 7px;
+            font-size: 14px; background: #f9fafb; min-width: 0;
+        }
+        .conv-row input[type="number"]:focus { border-color: #374151; outline: none; }
+        .conv-row .currency-label { font-size: 13px; font-weight: 700; color: #6b7280; width: 48px; }
+        .conv-row .arrow { font-size: 16px; color: #9ca3af; }
+        .conv-result { font-size: 18px; font-weight: 700; color: #111827; min-width: 140px; }
+        .rates-note { font-size: 11px; color: #9ca3af; margin-top: 14px; }
+
+        /* Chatbot flotante */
+        #chat-btn { position: fixed; bottom: 28px; right: 28px; width: 56px; height: 56px; border-radius: 50%; background: #1f2937; color: white; border: none; font-size: 24px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.25); z-index: 1000; transition: background .2s; }
+        #chat-btn:hover { background: #374151; }
+        #chat-box { position: fixed; bottom: 96px; right: 28px; width: 340px; background: white; border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,0.15); z-index: 1000; display: none; flex-direction: column; overflow: hidden; }
+        #chat-box.open { display: flex; }
+        #chat-header { background: #1f2937; color: white; padding: 14px 18px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+        #chat-header button { background: none; border: none; color: white; font-size: 18px; cursor: pointer; line-height: 1; }
+        #chat-msgs { flex: 1; overflow-y: auto; padding: 14px; max-height: 280px; display: flex; flex-direction: column; gap: 8px; }
+        .msg { max-width: 85%; padding: 9px 13px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+        .msg.bot { background: #f3f4f6; color: #111827; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .msg.user { background: #1f2937; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        #chat-input-row { display: flex; border-top: 1px solid #e5e7eb; }
+        #chat-input { flex: 1; padding: 11px 14px; border: none; font-size: 13px; outline: none; }
+        #chat-send { background: #1f2937; color: white; border: none; padding: 0 16px; cursor: pointer; font-size: 16px; }
+        #chat-send:hover { background: #374151; }
     </style>
 </head>
 <body>
 <header>
-    <h1>Dashboard Ejecutivo de Ventas</h1>
-    <p>Visualizacion general del desempeno comercial</p>
+    <div>
+        <h1>Dashboard Ejecutivo de Ventas</h1>
+        <p>Visualización general del desempeño comercial</p>
+    </div>
+    <div class="header-right">
+        <span>{{ request.user.get_full_name|default:request.user.username }}</span>
+        <a href="{% url 'logout' %}">Cerrar sesión</a>
+    </div>
 </header>
+
 <div class="contenedor">
+
+    <!-- Filtros -->
     <section class="card">
         <h2>Filtros</h2>
         <form method="get">
@@ -61,59 +119,231 @@
                     </select>
                 </div>
                 <div>
-                    <button type="submit">Aplicar filtros</button>
+                    <label>&nbsp;</label>
+                    <button type="submit" class="btn-primary">Aplicar filtros</button>
                 </div>
             </div>
         </form>
     </section>
+
+    <!-- KPIs -->
     <section class="card">
         <h2>Indicadores principales</h2>
         <div class="grid-kpis">
-            <div class="kpi"><h3>Total ventas</h3><p>{{ total_ventas }}</p></div>
-            <div class="kpi"><h3>Total documentos</h3><p>{{ total_documentos }}</p></div>
-            <div class="kpi"><h3>Ticket promedio</h3><p>{{ ticket_promedio }}</p></div>
-            <div class="kpi"><h3>Venta maxima</h3><p>{{ venta_maxima }}</p></div>
-            <div class="kpi"><h3>Productos vendidos</h3><p>{{ total_productos_vendidos }}</p></div>
-            <div class="kpi"><h3>Metodos usados</h3><p>{{ metodos_usados }}</p></div>
+            <div class="kpi verde">
+                <h3>Total ventas (MXN)</h3>
+                <p>{{ total_ventas|fmt_mxn }}</p>
+            </div>
+            <div class="kpi azul">
+                <h3>Total documentos</h3>
+                <p>{{ total_documentos|fmt_qty }}</p>
+            </div>
+            <div class="kpi naranja">
+                <h3>Ticket promedio (MXN)</h3>
+                <p>{{ ticket_promedio|fmt_mxn }}</p>
+            </div>
+            <div class="kpi verde">
+                <h3>Venta máxima (MXN)</h3>
+                <p>{{ venta_maxima|fmt_mxn }}</p>
+            </div>
+            <div class="kpi azul">
+                <h3>Productos vendidos</h3>
+                <p>{{ total_productos_vendidos|fmt_qty }}</p>
+            </div>
+            <div class="kpi">
+                <h3>Métodos usados</h3>
+                <p>{{ metodos_usados|fmt_qty }}</p>
+            </div>
         </div>
     </section>
+
+    <!-- Acciones -->
     <section class="card">
-        <h2>Acciones</h2>
+        <h2>Acciones rápidas</h2>
         <div class="acciones">
-            <a class="boton" href="{% url 'lista_ventas' %}">Ver ventas</a>
-            <a class="boton" href="{% url 'reporte_mensual' %}">Reporte mensual</a>
-            <a class="boton" href="{% url 'dashboard_comparativo' %}">Comparativo</a>
-            <a class="boton" href="{% url 'exportar_ventas_excel' %}">Exportar Excel</a>
+            <a class="boton btn-primary" href="{% url 'lista_ventas' %}">Ver ventas</a>
+            <a class="boton btn-secondary" href="{% url 'reporte_mensual' %}">Reporte mensual</a>
+            <a class="boton btn-secondary" href="{% url 'dashboard_comparativo' %}">Comparativo</a>
+            <a class="boton btn-secondary" href="{% url 'exportar_ventas_excel' %}">Exportar Excel</a>
+            <a class="boton btn-secondary" href="{% url 'vista_anova' %}">Análisis ANOVA</a>
+            <a class="boton btn-secondary" href="{% url 'mercado_tiempo_real' %}">Mercado en tiempo real</a>
         </div>
     </section>
-    <section class="grid-graficas">
-        <div class="card"><h2>Ventas por metodo de pago</h2><canvas id="graficaMetodo"></canvas></div>
-        <div class="card"><h2>Ventas por vendedor</h2><canvas id="graficaVendedor"></canvas></div>
-        <div class="card"><h2>Productos mas vendidos</h2><canvas id="graficaProductos"></canvas></div>
-        <div class="card"><h2>Ventas por categoria</h2><canvas id="graficaCategoria"></canvas></div>
+
+    <!-- Conversiones monetarias -->
+    <section class="card">
+        <h2>Convertidor de divisas</h2>
+        <div class="converter-grid">
+            <div class="conv-block">
+                <h3>MXN → Dólar (USD) / Euro (EUR)</h3>
+                <div class="conv-row">
+                    <span class="currency-label">MXN $</span>
+                    <input type="number" id="mxn_in" placeholder="0.00" step="0.01" oninput="convertFromMXN(this.value)">
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">USD</span>
+                    <span class="conv-result" id="mxn_to_usd">—</span>
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">EUR</span>
+                    <span class="conv-result" id="mxn_to_eur">—</span>
+                </div>
+            </div>
+
+            <div class="conv-block">
+                <h3>USD → MXN / Euro (EUR)</h3>
+                <div class="conv-row">
+                    <span class="currency-label">USD $</span>
+                    <input type="number" id="usd_in" placeholder="0.00" step="0.01" oninput="convertFromUSD(this.value)">
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">MXN</span>
+                    <span class="conv-result" id="usd_to_mxn">—</span>
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">EUR</span>
+                    <span class="conv-result" id="usd_to_eur">—</span>
+                </div>
+            </div>
+
+            <div class="conv-block">
+                <h3>EUR → MXN / Dólar (USD)</h3>
+                <div class="conv-row">
+                    <span class="currency-label">EUR €</span>
+                    <input type="number" id="eur_in" placeholder="0.00" step="0.01" oninput="convertFromEUR(this.value)">
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">MXN</span>
+                    <span class="conv-result" id="eur_to_mxn">—</span>
+                </div>
+                <div class="conv-row">
+                    <span class="arrow">→</span>
+                    <span class="currency-label">USD</span>
+                    <span class="conv-result" id="eur_to_usd">—</span>
+                </div>
+            </div>
+        </div>
+        <p class="rates-note">Tasas de referencia: 1 USD = 17.50 MXN &nbsp;|&nbsp; 1 EUR = 19.00 MXN &nbsp;|&nbsp; 1 EUR = 1.0857 USD</p>
     </section>
+
+    <!-- Gráficas -->
+    <section class="grid-graficas">
+        <div class="card"><h2>Ventas por método de pago</h2><canvas id="graficaMetodo"></canvas></div>
+        <div class="card"><h2>Ventas por vendedor</h2><canvas id="graficaVendedor"></canvas></div>
+        <div class="card"><h2>Productos más vendidos</h2><canvas id="graficaProductos"></canvas></div>
+        <div class="card"><h2>Ventas por categoría</h2><canvas id="graficaCategoria"></canvas></div>
+    </section>
+
 </div>
+
 <script>
-    const ventasPorMetodo = JSON.parse('{{ ventas_por_metodo_json|escapejs }}');
-    const ventasPorVendedor = JSON.parse('{{ ventas_por_vendedor_json|escapejs }}');
+    // ── Convertidor de divisas ──────────────────────────────────────────────
+    const RATES = { MXN_USD: 1/17.50, MXN_EUR: 1/19.00, USD_MXN: 17.50, USD_EUR: 1/1.0857, EUR_MXN: 19.00, EUR_USD: 1.0857 };
+
+    function fmt(n) {
+        if (isNaN(n) || n === '') return '—';
+        return n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function convertFromMXN(v) {
+        const n = parseFloat(v);
+        document.getElementById('mxn_to_usd').textContent = isNaN(n) ? '—' : '$' + fmt(n * RATES.MXN_USD);
+        document.getElementById('mxn_to_eur').textContent = isNaN(n) ? '—' : '€' + fmt(n * RATES.MXN_EUR);
+    }
+    function convertFromUSD(v) {
+        const n = parseFloat(v);
+        document.getElementById('usd_to_mxn').textContent = isNaN(n) ? '—' : '$' + fmt(n * RATES.USD_MXN);
+        document.getElementById('usd_to_eur').textContent = isNaN(n) ? '—' : '€' + fmt(n * RATES.USD_EUR);
+    }
+    function convertFromEUR(v) {
+        const n = parseFloat(v);
+        document.getElementById('eur_to_mxn').textContent = isNaN(n) ? '—' : '$' + fmt(n * RATES.EUR_MXN);
+        document.getElementById('eur_to_usd').textContent = isNaN(n) ? '—' : '$' + fmt(n * RATES.EUR_USD);
+    }
+
+    // ── Gráficas ────────────────────────────────────────────────────────────
+    const ventasPorMetodo      = JSON.parse('{{ ventas_por_metodo_json|escapejs }}');
+    const ventasPorVendedor    = JSON.parse('{{ ventas_por_vendedor_json|escapejs }}');
     const productosMasVendidos = JSON.parse('{{ productos_mas_vendidos_json|escapejs }}');
-    const ventasPorCategoria = JSON.parse('{{ ventas_por_categoria_json|escapejs }}');
+    const ventasPorCategoria   = JSON.parse('{{ ventas_por_categoria_json|escapejs }}');
+
+    const colores = ['#1f2937','#374151','#4b5563','#6b7280','#9ca3af','#059669','#2563eb','#d97706','#dc2626','#7c3aed'];
+
     new Chart(document.getElementById('graficaMetodo'), {
         type: 'bar',
-        data: { labels: ventasPorMetodo.map(x => x.metodo_pago__nombre), datasets: [{ label: 'Total', data: ventasPorMetodo.map(x => x.total) }] }
+        data: { labels: ventasPorMetodo.map(x => x.metodo_pago__nombre),
+                datasets: [{ label: 'MXN', data: ventasPorMetodo.map(x => x.total), backgroundColor: colores }] },
+        options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => '$' + v.toLocaleString('es-MX') } } } }
     });
     new Chart(document.getElementById('graficaVendedor'), {
         type: 'bar',
-        data: { labels: ventasPorVendedor.map(x => x.vendedor__nombre), datasets: [{ label: 'Total', data: ventasPorVendedor.map(x => x.total) }] }
+        data: { labels: ventasPorVendedor.map(x => x.vendedor__nombre),
+                datasets: [{ label: 'MXN', data: ventasPorVendedor.map(x => x.total), backgroundColor: colores }] },
+        options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => '$' + v.toLocaleString('es-MX') } } } }
     });
     new Chart(document.getElementById('graficaProductos'), {
         type: 'bar',
-        data: { labels: productosMasVendidos.map(x => x.producto__nombre), datasets: [{ label: 'Cantidad', data: productosMasVendidos.map(x => x.total_cantidad) }] }
+        data: { labels: productosMasVendidos.map(x => x.producto__nombre),
+                datasets: [{ label: 'Cantidad', data: productosMasVendidos.map(x => x.total_cantidad), backgroundColor: colores }] },
+        options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { callback: v => v.toLocaleString('es-MX') } } } }
     });
     new Chart(document.getElementById('graficaCategoria'), {
         type: 'pie',
-        data: { labels: ventasPorCategoria.map(x => x.producto__categoria__nombre), datasets: [{ label: 'Importe', data: ventasPorCategoria.map(x => x.total_importe) }] }
+        data: { labels: ventasPorCategoria.map(x => x.producto__categoria__nombre),
+                datasets: [{ data: ventasPorCategoria.map(x => x.total_importe), backgroundColor: colores }] },
+        options: { plugins: { tooltip: { callbacks: { label: ctx => '$' + parseFloat(ctx.raw).toLocaleString('es-MX', {minimumFractionDigits:2}) } } } }
     });
+</script>
+
+<!-- Chatbot flotante -->
+<button id="chat-btn" onclick="toggleChat()" title="Asistente">💬</button>
+<div id="chat-box">
+    <div id="chat-header">
+        <span>🤖 Asistente del dashboard</span>
+        <button onclick="toggleChat()">✕</button>
+    </div>
+    <div id="chat-msgs">
+        <div class="msg bot">Hola, soy el asistente. Pregúntame sobre ventas, ticket promedio, mejor vendedor o producto más vendido.</div>
+    </div>
+    <div id="chat-input-row">
+        <input id="chat-input" type="text" placeholder="Escribe tu pregunta…" onkeydown="if(event.key==='Enter') enviar()">
+        <button id="chat-send" onclick="enviar()">➤</button>
+    </div>
+</div>
+
+<script>
+    function toggleChat() {
+        document.getElementById('chat-box').classList.toggle('open');
+        if (document.getElementById('chat-box').classList.contains('open')) {
+            document.getElementById('chat-input').focus();
+        }
+    }
+    async function enviar() {
+        const input = document.getElementById('chat-input');
+        const msgs = document.getElementById('chat-msgs');
+        const texto = input.value.trim();
+        if (!texto) return;
+        msgs.innerHTML += `<div class="msg user">${texto}</div>`;
+        input.value = '';
+        msgs.scrollTop = msgs.scrollHeight;
+        try {
+            const resp = await fetch("{% url 'chatbot_api' %}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+                body: JSON.stringify({ mensaje: texto })
+            });
+            const data = await resp.json();
+            msgs.innerHTML += `<div class="msg bot">${data.respuesta}</div>`;
+        } catch {
+            msgs.innerHTML += `<div class="msg bot">Error al conectar con el servidor.</div>`;
+        }
+        msgs.scrollTop = msgs.scrollHeight;
+    }
 </script>
 </body>
 </html>

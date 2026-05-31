@@ -1,0 +1,134 @@
+{% load formato %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Comparativo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #f4f6f9; margin: 0; padding: 24px; }
+        .header { background: linear-gradient(135deg, #111827, #1f2937); color: white; padding: 20px 28px; border-radius: 12px; margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { margin: 0; font-size: 20px; }
+        .header a { color: #d1d5db; font-size: 13px; text-decoration: none; padding: 6px 12px; border: 1px solid #4b5563; border-radius: 6px; }
+        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+        @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+        .card { background: white; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .card h2 { margin: 0 0 16px; font-size: 16px; color: #111827; border-bottom: 2px solid #f3f4f6; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #e5e7eb; padding: 9px 12px; font-size: 13px; text-align: left; }
+        th { background: #f3f4f6; font-weight: 600; }
+        td.num { text-align: right; font-family: monospace; }
+        tr:hover td { background: #f9fafb; }
+        canvas { max-height: 220px; margin-top: 16px; }
+        .divisa-row { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+        .divisa-row label { font-size: 12px; font-weight: 600; color: #6b7280; width: 60px; }
+        .divisa-row input { flex: 1; padding: 7px 10px; border: 1.5px solid #d1d5db; border-radius: 6px; font-size: 13px; }
+        .divisa-row .res { font-size: 15px; font-weight: 700; min-width: 120px; color: #111827; }
+        .rates-note { font-size: 11px; color: #9ca3af; margin-top: 8px; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>Dashboard comparativo</h1>
+    <a href="{% url 'inicio' %}">← Volver al dashboard</a>
+</div>
+
+<div class="grid2">
+    <!-- Categorías -->
+    <div class="card">
+        <h2>Por categoría de producto</h2>
+        <table>
+            <thead><tr><th>Categoría</th><th>Total (MXN)</th></tr></thead>
+            <tbody>
+            {% for item in comparativo_categorias %}
+            <tr><td>{{ item.producto__categoria__nombre }}</td><td class="num">{{ item.total|fmt_mxn }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <canvas id="grafCat"></canvas>
+    </div>
+
+    <!-- Ciudades -->
+    <div class="card">
+        <h2>Por ciudad / sucursal</h2>
+        <table>
+            <thead><tr><th>Ciudad</th><th>Total (MXN)</th></tr></thead>
+            <tbody>
+            {% for item in comparativo_ciudades %}
+            <tr><td>{{ item.sucursal__ciudad }}</td><td class="num">{{ item.total|fmt_mxn }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <canvas id="grafCiud"></canvas>
+    </div>
+
+    <!-- Métodos de pago -->
+    <div class="card">
+        <h2>Por método de pago</h2>
+        <table>
+            <thead><tr><th>Método</th><th>Total (MXN)</th></tr></thead>
+            <tbody>
+            {% for item in comparativo_metodos %}
+            <tr><td>{{ item.metodo_pago__nombre }}</td><td class="num">{{ item.total|fmt_mxn }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        <canvas id="grafMet"></canvas>
+    </div>
+
+    <!-- Convertidor divisas -->
+    <div class="card">
+        <h2>Convertidor de divisas (referencia)</h2>
+        <div class="divisa-row">
+            <label>MXN</label>
+            <input type="number" id="mxn" placeholder="0.00" oninput="calcMXN(this.value)" step="0.01">
+            <span class="res" id="mxn_res">—</span>
+        </div>
+        <div class="divisa-row">
+            <label>USD</label>
+            <input type="number" id="usd" placeholder="0.00" oninput="calcUSD(this.value)" step="0.01">
+            <span class="res" id="usd_res">—</span>
+        </div>
+        <div class="divisa-row">
+            <label>EUR</label>
+            <input type="number" id="eur" placeholder="0.00" oninput="calcEUR(this.value)" step="0.01">
+            <span class="res" id="eur_res">—</span>
+        </div>
+        <p class="rates-note">Tasas ref.: 1 USD = 17.50 MXN &nbsp;|&nbsp; 1 EUR = 19.00 MXN</p>
+        <canvas id="grafDivisas" style="max-height:160px;margin-top:20px;"></canvas>
+    </div>
+</div>
+
+<script>
+    const colores = ['#1f2937','#374151','#059669','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2'];
+    const fmt = n => '$' + n.toLocaleString('es-MX', {minimumFractionDigits:2, maximumFractionDigits:2});
+
+    const catData = [{% for i in comparativo_categorias %}{l:"{{ i.producto__categoria__nombre }}", v:{{ i.total|default:0 }}},{% endfor %}];
+    const ciudData = [{% for i in comparativo_ciudades %}{l:"{{ i.sucursal__ciudad }}", v:{{ i.total|default:0 }}},{% endfor %}];
+    const metData = [{% for i in comparativo_metodos %}{l:"{{ i.metodo_pago__nombre }}", v:{{ i.total|default:0 }}},{% endfor %}];
+
+    function mkBar(id, data) {
+        new Chart(document.getElementById(id), {
+            type: 'bar',
+            data: { labels: data.map(d=>d.l), datasets: [{ data: data.map(d=>d.v), backgroundColor: colores }] },
+            options: { plugins: { legend: {display:false} }, scales: { y: { ticks: { callback: v => '$'+v.toLocaleString('es-MX') } } } }
+        });
+    }
+    mkBar('grafCat', catData);
+    mkBar('grafCiud', ciudData);
+    mkBar('grafMet', metData);
+
+    new Chart(document.getElementById('grafDivisas'), {
+        type: 'doughnut',
+        data: { labels: ['MXN', 'USD (equiv.)', 'EUR (equiv.)'], datasets: [{ data: [1, 1/17.5, 1/19], backgroundColor: ['#1f2937','#2563eb','#059669'] }] },
+        options: { plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => c.label } } } }
+    });
+
+    const R = { MXN_USD: 1/17.5, MXN_EUR: 1/19, USD_MXN: 17.5, EUR_MXN: 19 };
+    function calcMXN(v) { const n=parseFloat(v); document.getElementById('mxn_res').textContent = isNaN(n)?'—': fmt(n*R.MXN_USD)+' USD / '+fmt(n*R.MXN_EUR)+' EUR'; }
+    function calcUSD(v) { const n=parseFloat(v); document.getElementById('usd_res').textContent = isNaN(n)?'—': fmt(n*R.USD_MXN)+' MXN'; }
+    function calcEUR(v) { const n=parseFloat(v); document.getElementById('eur_res').textContent = isNaN(n)?'—': fmt(n*R.EUR_MXN)+' MXN'; }
+</script>
+</body>
+</html>

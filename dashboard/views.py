@@ -1,13 +1,17 @@
 from datetime import datetime
-from django.db.models import Sum, Count, Max
+from django.contrib.auth.decorators import login_required
+from django.db.models import Sum, Count, Max, Avg
 from django.db.models.functions import TruncMonth
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 from openpyxl import Workbook
 import json
+from scipy import stats
 from ventas.models import Venta, DetalleVenta
-from catalogos.models import Cliente, Vendedor
+from catalogos.models import Cliente, Vendedor, Sucursal
 
+@login_required
 def inicio(request):
     ventas = Venta.objects.select_related('cliente', 'vendedor', 'metodo_pago', 'sucursal').all()
     fecha_inicio = request.GET.get('fecha_inicio')
@@ -55,10 +59,12 @@ def inicio(request):
     }
     return render(request, 'dashboard/inicio.html', contexto)
 
+@login_required
 def reporte_mensual(request):
     datos = Venta.objects.annotate(mes=TruncMonth('fecha')).values('mes').annotate(total_ventas=Sum('total'), total_documentos=Count('id')).order_by('mes')
     return render(request, 'dashboard/reporte_mensual.html', {'datos': datos})
 
+@login_required
 def exportar_ventas_excel(request):
     ventas = Venta.objects.select_related('cliente', 'sucursal', 'vendedor', 'metodo_pago').all()
     wb = Workbook()
@@ -72,8 +78,145 @@ def exportar_ventas_excel(request):
     wb.save(response)
     return response
 
+@login_required
 def dashboard_comparativo(request):
     comparativo_categorias = DetalleVenta.objects.values('producto__categoria__nombre').annotate(total=Sum('importe')).order_by('-total')
     comparativo_ciudades = Venta.objects.values('sucursal__ciudad').annotate(total=Sum('total')).order_by('-total')
     comparativo_metodos = Venta.objects.values('metodo_pago__nombre').annotate(total=Sum('total')).order_by('-total')
     return render(request, 'dashboard/comparativo.html', {'comparativo_categorias': comparativo_categorias, 'comparativo_ciudades': comparativo_ciudades, 'comparativo_metodos': comparativo_metodos})
+
+
+@login_required
+def vista_anova(request):
+    factor = request.GET.get('factor', 'sucursal')
+    grupos_data = []
+    f_stat = p_valor = None
+    interpretacion = ''
+    etiqueta_factor = ''
+
+    if factor == 'sucursal':
+        etiqueta_factor = 'Sucursal'
+        qs = Venta.objects.values('sucursal__nombre').annotate(totales=Sum('total'))
+        grupos_raw = {}
+        for v in Venta.objects.select_related('sucursal').values('sucursal__nombre', 'total'):
+            k = v['sucursal__nombre']
+            grupos_raw.setdefault(k, []).append(float(v['total']))
+    elif factor == 'vendedor':
+        etiqueta_factor = 'Vendedor'
+        grupos_raw = {}
+        for v in Venta.objects.select_related('vendedor').values('vendedor__nombre', 'total'):
+            k = v['vendedor__nombre']
+            grupos_raw.setdefault(k, []).append(float(v['total']))
+    elif factor == 'metodo':
+        etiqueta_factor = 'Método de pago'
+        grupos_raw = {}
+        for v in Venta.objects.select_related('metodo_pago').values('metodo_pago__nombre', 'total'):
+            k = v['metodo_pago__nombre']
+            grupos_raw.setdefault(k, []).append(float(v['total']))
+    else:
+        etiqueta_factor = 'Categoría'
+        grupos_raw = {}
+        for d in DetalleVenta.objects.select_related('producto__categoria').values('producto__categoria__nombre', 'importe'):
+            k = d['producto__categoria__nombre']
+            grupos_raw.setdefault(k, []).append(float(d['importe']))
+
+    listas = [v for v in grupos_raw.values() if len(v) >= 2]
+    if len(listas) >= 2:
+        f_stat, p_valor = stats.f_oneway(*listas)
+        if p_valor < 0.05:
+            interpretacion = 'Diferencia estadísticamente significativa (p < 0.05): los grupos no tienen el mismo desempeño promedio.'
+        else:
+            interpretacion = 'Sin diferencia estadística significativa (p ≥ 0.05): los grupos tienen desempeño similar.'
+
+    for nombre, valores in grupos_raw.items():
+        import statistics as st
+        grupos_data.append({
+            'nombre': nombre,
+            'n': len(valores),
+            'media': round(sum(valores) / len(valores), 2) if valores else 0,
+            'desv': round(st.stdev(valores), 2) if len(valores) >= 2 else 0,
+            'min': round(min(valores), 2),
+            'max': round(max(valores), 2),
+        })
+    grupos_data.sort(key=lambda x: x['media'], reverse=True)
+
+    return render(request, 'dashboard/anova.html', {
+        'factor': factor,
+        'etiqueta_factor': etiqueta_factor,
+        'grupos_data': grupos_data,
+        'grupos_json': json.dumps(grupos_data, default=str),
+        'f_stat': round(f_stat, 4) if f_stat is not None else None,
+        'p_valor': round(p_valor, 6) if p_valor is not None else None,
+        'interpretacion': interpretacion,
+    })
+
+
+@login_required
+def mercado_tiempo_real(request):
+    ventas_hoy = Venta.objects.filter(fecha=datetime.now().date())
+    total_hoy = ventas_hoy.aggregate(t=Sum('total'))['t'] or 0
+    docs_hoy = ventas_hoy.count()
+    top_vendedor = (Venta.objects.values('vendedor__nombre')
+                    .annotate(t=Sum('total')).order_by('-t').first())
+    top_producto = (DetalleVenta.objects.values('producto__nombre')
+                    .annotate(q=Sum('cantidad')).order_by('-q').first())
+    ventas_por_hora = list(
+        Venta.objects.filter(fecha=datetime.now().date())
+        .values('fecha').annotate(t=Sum('total'))
+    )
+    ultimas = Venta.objects.select_related('cliente', 'vendedor', 'metodo_pago').order_by('-id')[:20]
+    sucursales_activas = (Venta.objects.values('sucursal__nombre', 'sucursal__ciudad')
+                          .annotate(t=Sum('total')).order_by('-t'))
+    return render(request, 'dashboard/mercado.html', {
+        'total_hoy': total_hoy,
+        'docs_hoy': docs_hoy,
+        'top_vendedor': top_vendedor,
+        'top_producto': top_producto,
+        'ultimas': ultimas,
+        'sucursales_activas': sucursales_activas,
+        'sucursales_json': json.dumps(list(sucursales_activas), default=str),
+    })
+
+
+@login_required
+@require_POST
+def chatbot_api(request):
+    try:
+        body = json.loads(request.body)
+        mensaje = body.get('mensaje', '').strip().lower()
+    except Exception:
+        return JsonResponse({'respuesta': 'Error al leer el mensaje.'}, status=400)
+
+    total_ventas = Venta.objects.aggregate(t=Sum('total'))['t'] or 0
+    total_docs = Venta.objects.count()
+    ticket_prom = total_ventas / total_docs if total_docs else 0
+    top_vendedor = (Venta.objects.values('vendedor__nombre')
+                    .annotate(t=Sum('total')).order_by('-t').first())
+    top_prod = (DetalleVenta.objects.values('producto__nombre')
+                .annotate(q=Sum('cantidad')).order_by('-q').first())
+
+    def fmt(n):
+        return f"${float(n):,.2f}"
+
+    if any(w in mensaje for w in ['total', 'ventas', 'cuanto', 'cuánto', 'suma']):
+        resp = f"Las ventas totales acumuladas son {fmt(total_ventas)} MXN en {total_docs:,} documentos."
+    elif any(w in mensaje for w in ['ticket', 'promedio', 'media']):
+        resp = f"El ticket promedio es {fmt(ticket_prom)} MXN."
+    elif any(w in mensaje for w in ['vendedor', 'mejor', 'top']):
+        if top_vendedor:
+            resp = f"El vendedor con más ventas es {top_vendedor['vendedor__nombre']} con {fmt(top_vendedor['t'])} MXN."
+        else:
+            resp = "No hay datos de vendedores aún."
+    elif any(w in mensaje for w in ['producto', 'más vendido', 'mas vendido']):
+        if top_prod:
+            resp = f"El producto más vendido es '{top_prod['producto__nombre']}' con {float(top_prod['q']):,.0f} unidades."
+        else:
+            resp = "No hay datos de productos aún."
+    elif any(w in mensaje for w in ['hola', 'buenos', 'buenas', 'hey', 'hi']):
+        resp = f"¡Hola! Soy el asistente del dashboard. Puedo responder sobre ventas totales, ticket promedio, mejor vendedor o producto más vendido."
+    elif any(w in mensaje for w in ['ayuda', 'help', 'qué puedes', 'que puedes', 'funciones']):
+        resp = "Puedo responder: ¿cuánto es el total de ventas?, ¿cuál es el ticket promedio?, ¿quién es el mejor vendedor?, ¿cuál es el producto más vendido?"
+    else:
+        resp = "No entendí tu pregunta. Intenta con: total de ventas, ticket promedio, mejor vendedor, producto más vendido."
+
+    return JsonResponse({'respuesta': resp})
